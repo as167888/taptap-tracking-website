@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TapTap PC端每周下载数据跟踪分析</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+:root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --text: #111827;
+    --text-secondary: #6b7280;
+    --text-muted: #9ca3af;
+    --border: #e5e7eb;
+    --border-light: #f3f4f6;
+    --accent: #4f46e5;
+    --accent-light: #eef2ff;
+    --accent-subtle: #f5f3ff;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0f1117;
+        --surface: #1a1b1e;
+        --surface-alt: #1f2025;
+        --text: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --text-muted: #64748b;
+        --border: #2d2f34;
+        --border-light: #232428;
+        --accent: #818cf8;
+        --accent-light: #1e1b4b;
+        --accent-subtle: #1a1830;
+    }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    background: var(--bg);
+    font-family: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    padding: 40px 20px 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+}
+.container { width: 100%; max-width: 1100px; display: flex; flex-direction: column; gap: 26px; }
+.page-header { text-align: center; padding-bottom: 4px; }
+.page-header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 12px; }
+.top-nav {
+    display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    padding: 6px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+.nav-link {
+    padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    color: var(--text-secondary); text-decoration: none; transition: all 0.15s;
+}
+.nav-link:hover { background: var(--accent-subtle); color: var(--accent); }
+.nav-link.active { background: var(--accent); color: #ffffff; }
+.section { background: var(--surface); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03); overflow: hidden; border: 1px solid var(--border); }
+.sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface-alt);
+    gap: 12px; flex-wrap: wrap;
+}
+.sec-head .sec-label { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.sec-head .sec-sub { font-size: 12.5px; color: var(--text-muted); }
+.sec-body { padding: 20px 24px 24px; }
+.metric-tabs { display: inline-flex; gap: 6px; }
+.metric-btn {
+    padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-secondary); font-size: 12.5px;
+    font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.metric-btn:hover { border-color: var(--accent); color: var(--accent); }
+.metric-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.note {
+    padding: 16px 20px; background: var(--surface);
+    border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    border-radius: 0 8px 8px 0; color: var(--text-secondary);
+    font-size: 13.5px; line-height: 1.9;
+}
+.note strong { color: var(--text); }
+.note ol { padding-left: 20px; margin: 4px 0; }
+.note .k { display: inline-block; min-width: 78px; font-weight: 600; color: var(--accent); }
+#chart { width: 100%; height: 500px; }
+.chart-note {
+    margin-top: 16px; padding: 12px 16px; background: var(--surface-alt);
+    border-left: 4px solid #5470C6; color: var(--text-secondary);
+    font-size: 13px; line-height: 1.7; border-radius: 0 4px 4px 0;
+}
+.chart-note strong { color: var(--text); }
+.table-wrap { overflow-x: auto; padding: 4px; }
+table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+    min-width: 860px; border: 2px solid var(--border);
+}
+thead th {
+    padding: 8px 10px; font-weight: 600; font-size: 12px;
+    letter-spacing: 0.2px; color: var(--text-secondary);
+    border: 1px solid var(--border); text-align: center;
+    background: var(--surface-alt); vertical-align: bottom; white-space: normal;
+}
+tbody td { padding: 8px 10px; border: 1px solid var(--border); text-align: center; vertical-align: middle; }
+tbody tr:hover td { background: var(--accent-subtle); }
+tbody td.date { color: var(--text-secondary); }
+tbody td.val-primary { font-weight: 700; color: var(--accent); font-size: 14px; }
+.page-footer { text-align: center; font-size: 12px; color: var(--text-muted); padding-top: 4px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+    <header class="page-header">
+        <h1>TapTap PC端每周下载数据跟踪分析</h1>
+        <nav class="top-nav"><a class="nav-link active" href="pc_download_trends_weekly.html">每周趋势 · 前600日均</a><a class="nav-link" href="pc_download_top10_weekly.html">每周 Top10 游戏</a><a class="nav-link" href="pc_download_trends_monthly.html">每月趋势 · 前600日均</a><a class="nav-link" href="pc_download_top10_monthly.html">每月 Top10 游戏</a></nav>
+    </header>
+
+    <section class="section">
+        <div class="sec-head">
+            <div class="sec-label">口径与计算方式</div>
+        </div>
+        <div class="sec-body">
+            <div class="note">
+                <ol>
+                    <li><span class="k">样本定义</span>仅纳入两类游戏：<strong>存量游戏</strong>（前后两个时间点都取到 PC 端下载量，即 &gt;0）和 <strong>新增游戏</strong>（此前从未取到过数、后点有数据，且【发布日期】落在前后两个时间点之间，即 t1 ≤ 发布日期 ≤ t2，两端按日比较）；后点未取到数、或【发布日期】不在区间内的游戏不纳入。</li>
+                    <li><span class="k">新增下载</span>存量游戏 = 后点 PC 下载 − 前点 PC 下载；新增游戏前点为 0，故新增下载 = 后点 PC 下载量。</li>
+                    <li><span class="k">采样缺失</span>下载量是累计量，<strong>「空 / 0 / 负值」只代表当期未取到有效数，不代表下载量归零</strong>。若前点缺数，以<strong>上一次真正取到数的值</strong>为基准算增量（缺口期增量整段计入本段，不插值、不虚构）；若后点缺数，本段增量不可测，留给复现时结算。</li>
+                    <li><span class="k">历史校准</span>2026-09-19 15:00 起已切换为官方 API 直取 <code>pc_download_count</code>；此前采用「总下载 − 移动端」推算，少量游戏因旧名称匹配失败导致移动端下载串入 PC 端。按累计下载量单调不减原则，若 09-19 之前的读数高于 API 直取首期真实值，自动按缺失处理（本次共校准 145 处异常单元格）。</li>
+                    <li><span class="k">前600名</span>每个时间段内，将所有纳入游戏的 PC 端新增下载从大到小排序，取前 600 名求和。</li>
+                    <li><span class="k">日均下载</span>= 前 600 名新增下载合计 ÷ 前后两个时间点相减的精确天数（精确到秒）。</li>
+                    <li><span class="k">周度锚点</span>按自然周（周一至周日）取每周最后一个快照；最新一周未满 7 天时自动以最新快照截止，并按实际间隔天数折算日均。</li>
+                    <li><span class="k">数据单位</span>下载量为 TapTap <strong>纯 PC 端累计下载量</strong>（不含移动端），单位：万次；日均下载单位：万/天。</li>
+                </ol>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="sec-head">
+            <div class="sec-label" id="chartTitle">PC端前600名日均下载（万/天）</div>
+            <div class="sec-sub">各自然周前 600 名 PC 新增下载合计 ÷ 间隔天数；悬停查看构成明细</div>
+        </div>
+        <div class="sec-body">
+            <div id="chart"></div>
+            <div class="chart-note"><strong>💡 数据说明：</strong>横轴为各时间段截止日期；橙色柱为最新时间段。Toolbox 支持切换折线图、查看数据视图、保存图片，底部滑块可缩放区间。</div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="sec-head">
+            <div class="sec-label">数据明细</div>
+            <div class="sec-sub">完整表格，与 Excel 输出一致（单位：万）</div>
+        </div>
+        <div class="sec-body">
+            <div class="table-wrap"><table>
+                <thead><tr><th>取数开始时点</th><th>取数截止时点</th><th>间隔天数</th><th>纳入游戏数</th><th>前600中存量游戏</th><th>前600中新增游戏</th><th>前600中存量游戏贡献下载量（万）</th><th>前600中新增游戏贡献下载量（万）</th><th>前600合计下载量（万）</th><th>日均下载（万/天）</th></tr></thead>
+                <tbody><tr><td class="date">2026-05-17 08:09</td><td class="date">2026-05-23 23:21</td><td>6.63</td><td>1180</td><td>594</td><td>6</td><td>14.00</td><td>0.03</td><td>14.02</td><td class="val-primary">2.11</td></tr><tr><td class="date">2026-05-23 23:21</td><td class="date">2026-05-31 03:24</td><td>7.17</td><td>1352</td><td>594</td><td>6</td><td>12.82</td><td>3.08</td><td>15.90</td><td class="val-primary">2.22</td></tr><tr><td class="date">2026-05-31 03:24</td><td class="date">2026-06-07 07:30</td><td>7.17</td><td>1421</td><td>599</td><td>1</td><td>15.98</td><td>3.66</td><td>19.64</td><td class="val-primary">2.74</td></tr><tr><td class="date">2026-06-07 07:30</td><td class="date">2026-06-14 08:07</td><td>7.03</td><td>1366</td><td>596</td><td>4</td><td>16.22</td><td>0.01</td><td>16.22</td><td class="val-primary">2.31</td></tr><tr><td class="date">2026-06-14 08:07</td><td class="date">2026-06-21 07:49</td><td>6.99</td><td>1440</td><td>598</td><td>2</td><td>16.17</td><td>0.09</td><td>16.26</td><td class="val-primary">2.33</td></tr><tr><td class="date">2026-06-21 07:49</td><td class="date">2026-06-28 07:43</td><td>7.00</td><td>1455</td><td>598</td><td>2</td><td>13.83</td><td>0.19</td><td>14.01</td><td class="val-primary">2.00</td></tr><tr><td class="date">2026-06-28 07:43</td><td class="date">2026-07-05 07:57</td><td>7.01</td><td>1446</td><td>599</td><td>1</td><td>14.30</td><td>0.19</td><td>14.49</td><td class="val-primary">2.07</td></tr><tr><td class="date">2026-07-05 07:57</td><td class="date">2026-07-12 07:58</td><td>7.00</td><td>1476</td><td>587</td><td>13</td><td>15.49</td><td>5.77</td><td>21.26</td><td class="val-primary">3.04</td></tr><tr><td class="date">2026-07-12 07:58</td><td class="date">2026-07-19 08:41</td><td>7.03</td><td>1506</td><td>590</td><td>10</td><td>19.75</td><td>0.28</td><td>20.03</td><td class="val-primary">2.85</td></tr><tr><td class="date">2026-07-19 08:41</td><td class="date">2026-07-26 08:15</td><td>6.98</td><td>1517</td><td>588</td><td>12</td><td>18.01</td><td>0.01</td><td>18.03</td><td class="val-primary">2.58</td></tr><tr><td class="date">2026-07-26 08:15</td><td class="date">2026-08-02 08:06</td><td>6.99</td><td>1560</td><td>594</td><td>6</td><td>16.79</td><td>0.01</td><td>16.80</td><td class="val-primary">2.40</td></tr><tr><td class="date">2026-08-02 08:06</td><td class="date">2026-08-09 08:10</td><td>7.00</td><td>1583</td><td>588</td><td>12</td><td>14.66</td><td>0.47</td><td>15.14</td><td class="val-primary">2.16</td></tr><tr><td class="date">2026-08-09 08:10</td><td class="date">2026-08-16 08:08</td><td>7.00</td><td>1599</td><td>591</td><td>9</td><td>14.22</td><td>0.03</td><td>14.24</td><td class="val-primary">2.04</td></tr><tr><td class="date">2026-08-16 08:08</td><td class="date">2026-08-23 08:42</td><td>7.02</td><td>1572</td><td>591</td><td>9</td><td>13.65</td><td>14.62</td><td>28.27</td><td class="val-primary">4.03</td></tr><tr><td class="date">2026-08-23 08:42</td><td class="date">2026-08-30 08:21</td><td>6.99</td><td>1622</td><td>594</td><td>6</td><td>17.23</td><td>0.01</td><td>17.24</td><td class="val-primary">2.47</td></tr><tr><td class="date">2026-08-30 08:21</td><td class="date">2026-09-06 08:37</td><td>7.01</td><td>1632</td><td>583</td><td>17</td><td>12.53</td><td>0.45</td><td>12.98</td><td class="val-primary">1.85</td></tr><tr><td class="date">2026-09-06 08:37</td><td class="date">2026-09-13 09:12</td><td>7.02</td><td>1641</td><td>591</td><td>9</td><td>10.80</td><td>2.40</td><td>13.20</td><td class="val-primary">1.88</td></tr><tr><td class="date">2026-09-13 09:12</td><td class="date">2026-09-20 05:13</td><td>6.83</td><td>1772</td><td>580</td><td>20</td><td>12.49</td><td>10.52</td><td>23.02</td><td class="val-primary">3.37</td></tr><tr><td class="date">2026-09-20 05:13</td><td class="date">2026-09-27 02:14</td><td>6.88</td><td>2362</td><td>585</td><td>15</td><td>16.21</td><td>0.03</td><td>16.24</td><td class="val-primary">2.36</td></tr><tr><td class="date">2026-09-27 02:14</td><td class="date">2026-10-04 02:14</td><td>7.00</td><td>2388</td><td>590</td><td>10</td><td>15.08</td><td>0.13</td><td>15.21</td><td class="val-primary">2.17</td></tr><tr><td class="date">2026-10-04 02:14</td><td class="date">2026-10-11 02:16</td><td>7.00</td><td>2431</td><td>583</td><td>17</td><td>13.27</td><td>0.05</td><td>13.32</td><td class="val-primary">1.90</td></tr><tr><td class="date">2026-10-11 02:16</td><td class="date">2026-10-18 02:22</td><td>7.00</td><td>2588</td><td>546</td><td>54</td><td>24.88</td><td>0.76</td><td>25.64</td><td class="val-primary">3.66</td></tr><tr><td class="date">2026-10-18 02:22</td><td class="date">2026-10-25 02:42</td><td>7.01</td><td>3502</td><td>402</td><td>198</td><td>18.26</td><td>0.77</td><td>19.03</td><td class="val-primary">2.71</td></tr><tr><td class="date">2026-10-25 02:42</td><td class="date">2026-11-01 02:22</td><td>6.99</td><td>3606</td><td>597</td><td>3</td><td>16.85</td><td>0.13</td><td>16.99</td><td class="val-primary">2.43</td></tr><tr><td class="date">2026-11-01 02:22</td><td class="date">2026-11-08 02:23</td><td>7.00</td><td>3707</td><td>594</td><td>6</td><td>15.64</td><td>0.21</td><td>15.85</td><td class="val-primary">2.26</td></tr><tr><td class="date">2026-11-08 02:23</td><td class="date">2026-11-15 02:25</td><td>7.00</td><td>3807</td><td>587</td><td>13</td><td>15.73</td><td>0.16</td><td>15.89</td><td class="val-primary">2.27</td></tr><tr><td class="date">2026-11-15 02:25</td><td class="date">2026-11-22 02:24</td><td>7.00</td><td>3911</td><td>590</td><td>10</td><td>14.57</td><td>0.67</td><td>15.24</td><td class="val-primary">2.18</td></tr><tr><td class="date">2026-11-22 02:24</td><td class="date">2026-11-29 02:22</td><td>7.00</td><td>4198</td><td>592</td><td>8</td><td>34.47</td><td>1.63</td><td>36.10</td><td class="val-primary">5.16</td></tr><tr><td class="date">2026-11-29 02:22</td><td class="date">2026-12-05 02:48</td><td>6.02</td><td>4241</td><td>598</td><td>2</td><td>31.72</td><td>0.01</td><td>31.73</td><td class="val-primary">5.27</td></tr></tbody>
+            </table></div>
+        </div>
+    </section>
+
+    <footer class="page-footer">TapTap PC端下载数据跟踪 · 生成于 2026-12-05 19:49:41</footer>
+</div>
+
+<script>
+const DATA = [{"s": "2026-05-17 08:09", "e": "2026-05-23 23:21", "days": 6.63274, "all": 1180, "old": 594, "new": 6, "sold": 13.9951, "snew": 0.029, "s600": 14.0241, "daily": 2.1144, "monthly": 63.4312}, {"s": "2026-05-23 23:21", "e": "2026-05-31 03:24", "days": 7.16914, "all": 1352, "old": 594, "new": 6, "sold": 12.8226, "snew": 3.0756, "s600": 15.8982, "daily": 2.2176, "monthly": 66.5276}, {"s": "2026-05-31 03:24", "e": "2026-06-07 07:30", "days": 7.17047, "all": 1421, "old": 599, "new": 1, "sold": 15.976, "snew": 3.661, "s600": 19.637, "daily": 2.7386, "monthly": 82.1577}, {"s": "2026-06-07 07:30", "e": "2026-06-14 08:07", "days": 7.02579, "all": 1366, "old": 596, "new": 4, "sold": 16.2152, "snew": 0.0088, "s600": 16.224, "daily": 2.3092, "monthly": 69.2762}, {"s": "2026-06-14 08:07", "e": "2026-06-21 07:49", "days": 6.9877, "all": 1440, "old": 598, "new": 2, "sold": 16.1705, "snew": 0.094, "s600": 16.2645, "daily": 2.3276, "monthly": 69.8277}, {"s": "2026-06-21 07:49", "e": "2026-06-28 07:43", "days": 6.996, "all": 1455, "old": 598, "new": 2, "sold": 13.8262, "snew": 0.1858, "s600": 14.012, "daily": 2.0029, "monthly": 60.0858}, {"s": "2026-06-28 07:43", "e": "2026-07-05 07:57", "days": 7.00941, "all": 1446, "old": 599, "new": 1, "sold": 14.2972, "snew": 0.1932, "s600": 14.4904, "daily": 2.0673, "monthly": 62.0183}, {"s": "2026-07-05 07:57", "e": "2026-07-12 07:58", "days": 7.00109, "all": 1476, "old": 587, "new": 13, "sold": 15.4892, "snew": 5.7672, "s600": 21.2564, "daily": 3.0362, "monthly": 91.0847}, {"s": "2026-07-12 07:58", "e": "2026-07-19 08:41", "days": 7.02937, "all": 1506, "old": 590, "new": 10, "sold": 19.751, "snew": 0.2787, "s600": 20.0297, "daily": 2.8494, "monthly": 85.4828}, {"s": "2026-07-19 08:41", "e": "2026-07-26 08:15", "days": 6.98208, "all": 1517, "old": 588, "new": 12, "sold": 18.013, "snew": 0.0123, "s600": 18.0253, "daily": 2.5817, "monthly": 77.4495}, {"s": "2026-07-26 08:15", "e": "2026-08-02 08:06", "days": 6.99366, "all": 1560, "old": 594, "new": 6, "sold": 16.7887, "snew": 0.0118, "s600": 16.8005, "daily": 2.4022, "monthly": 72.0674}, {"s": "2026-08-02 08:06", "e": "2026-08-09 08:10", "days": 7.00323, "all": 1583, "old": 588, "new": 12, "sold": 14.6614, "snew": 0.4739, "s600": 15.1353, "daily": 2.1612, "monthly": 64.8357}, {"s": "2026-08-09 08:10", "e": "2026-08-16 08:08", "days": 6.99845, "all": 1599, "old": 591, "new": 9, "sold": 14.2162, "snew": 0.0261, "s600": 14.2423, "daily": 2.0351, "monthly": 61.052}, {"s": "2026-08-16 08:08", "e": "2026-08-23 08:42", "days": 7.02347, "all": 1572, "old": 591, "new": 9, "sold": 13.6495, "snew": 14.6221, "s600": 28.2716, "daily": 4.0253, "monthly": 120.7591}, {"s": "2026-08-23 08:42", "e": "2026-08-30 08:21", "days": 6.98553, "all": 1622, "old": 594, "new": 6, "sold": 17.2294, "snew": 0.0149, "s600": 17.2443, "daily": 2.4686, "monthly": 74.0572}, {"s": "2026-08-30 08:21", "e": "2026-09-06 08:37", "days": 7.01109, "all": 1632, "old": 583, "new": 17, "sold": 12.5332, "snew": 0.4517, "s600": 12.9849, "daily": 1.8521, "monthly": 55.5616}, {"s": "2026-09-06 08:37", "e": "2026-09-13 09:12", "days": 7.02439, "all": 1641, "old": 591, "new": 9, "sold": 10.7989, "snew": 2.4038, "s600": 13.2027, "daily": 1.8796, "monthly": 56.3866}, {"s": "2026-09-13 09:12", "e": "2026-09-20 05:13", "days": 6.83383, "all": 1772, "old": 580, "new": 20, "sold": 12.4938, "snew": 10.5215, "s600": 23.0153, "daily": 3.3678, "monthly": 101.0354}, {"s": "2026-09-20 05:13", "e": "2026-09-27 02:14", "days": 6.87546, "all": 2362, "old": 585, "new": 15, "sold": 16.211, "snew": 0.0259, "s600": 16.2369, "daily": 2.3616, "monthly": 70.8472}, {"s": "2026-09-27 02:14", "e": "2026-10-04 02:14", "days": 7.00037, "all": 2388, "old": 590, "new": 10, "sold": 15.08, "snew": 0.1277, "s600": 15.2077, "daily": 2.1724, "monthly": 65.1724}, {"s": "2026-10-04 02:14", "e": "2026-10-11 02:16", "days": 7.00115, "all": 2431, "old": 583, "new": 17, "sold": 13.2655, "snew": 0.0545, "s600": 13.32, "daily": 1.9025, "monthly": 57.0764}, {"s": "2026-10-11 02:16", "e": "2026-10-18 02:22", "days": 7.00434, "all": 2588, "old": 546, "new": 54, "sold": 24.8822, "snew": 0.7594, "s600": 25.6416, "daily": 3.6608, "monthly": 109.8245}, {"s": "2026-10-18 02:22", "e": "2026-10-25 02:42", "days": 7.0136, "all": 3502, "old": 402, "new": 198, "sold": 18.2582, "snew": 0.7711, "s600": 19.0293, "daily": 2.7132, "monthly": 81.396}, {"s": "2026-10-25 02:42", "e": "2026-11-01 02:22", "days": 6.98659, "all": 3606, "old": 597, "new": 3, "sold": 16.8534, "snew": 0.1327, "s600": 16.9861, "daily": 2.4312, "monthly": 72.9373}, {"s": "2026-11-01 02:22", "e": "2026-11-08 02:23", "days": 7.00038, "all": 3707, "old": 594, "new": 6, "sold": 15.644, "snew": 0.2109, "s600": 15.8549, "daily": 2.2649, "monthly": 67.9459}, {"s": "2026-11-08 02:23", "e": "2026-11-15 02:25", "days": 7.00125, "all": 3807, "old": 587, "new": 13, "sold": 15.7311, "snew": 0.1639, "s600": 15.895, "daily": 2.2703, "monthly": 68.1093}, {"s": "2026-11-15 02:25", "e": "2026-11-22 02:24", "days": 6.99981, "all": 3911, "old": 590, "new": 10, "sold": 14.5675, "snew": 0.6704, "s600": 15.2379, "daily": 2.1769, "monthly": 65.307}, {"s": "2026-11-22 02:24", "e": "2026-11-29 02:22", "days": 6.99828, "all": 4198, "old": 592, "new": 8, "sold": 34.4733, "snew": 1.6287, "s600": 36.102, "daily": 5.1587, "monthly": 154.761}, {"s": "2026-11-29 02:22", "e": "2026-12-05 02:48", "days": 6.0181, "all": 4241, "old": 598, "new": 2, "sold": 31.7243, "snew": 0.0089, "s600": 31.7332, "daily": 5.273, "monthly": 158.1887}];
+const IS_MONTHLY = false;
+const dates = DATA.map(r => r.e.slice(0, 10));
+let currentMetric = 'daily';
+
+const METRICS = {
+    daily:   { name: 'PC端前600日均下载（万/天）', yAxis: '日均下载 (万/天)', title: 'PC端前600名日均下载（万/天）' },
+    monthly: { name: 'PC端当月测算新增下载（万）', yAxis: '当月新增下载 (万)', title: 'PC端当月测算新增下载（×30，万）' }
+};
+
+var myChart = echarts.init(document.getElementById('chart'));
+
+function renderChart(metric) {
+    currentMetric = metric;
+    var cfg = METRICS[metric];
+    var values = DATA.map(r => r[metric]);
+    var titleEl = document.getElementById('chartTitle');
+    if (titleEl) titleEl.textContent = cfg.title;
+
+    var option = {
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'cross', crossStyle: { color: '#999' } },
+            formatter: function(params) {
+                var r = DATA[params[0].dataIndex];
+                var head = r.label ? (r.label + '（' + r.s + ' ~ ' + r.e + '）') : (r.s + ' ~ ' + r.e);
+                var extra = IS_MONTHLY
+                    ? '<br>当月测算新增（×30） <strong>' + r.monthly.toFixed(2) + ' 万</strong>'
+                    : '';
+                return '<div style="font-weight:700;margin-bottom:4px">' + head + '</div>' +
+                       '间隔 ' + r.days.toFixed(2) + ' 天 ｜ 纳入 ' + r.all + ' 款<br>' +
+                       '存量 ' + r.old + ' 款贡献 ' + r.sold.toFixed(2) + ' 万<br>' +
+                       '新增 ' + r.new + ' 款贡献 ' + r.snew.toFixed(2) + ' 万<br>' +
+                       '前600合计 ' + r.s600.toFixed(2) + ' 万 ｜ 日均 <strong>' + r.daily.toFixed(2) + ' 万/天</strong>' +
+                       extra;
+            }
+        },
+        toolbox: {
+            feature: {
+                dataView: { show: true, readOnly: false, title: '数据视图' },
+                magicType: { show: true, type: ['line', 'bar'], title: { line: '切换为折线图', bar: '切换为柱状图' } },
+                restore: { show: true, title: '还原' },
+                saveAsImage: { show: true, title: '保存为图片' }
+            }
+        },
+        legend: { data: [cfg.name], top: 'bottom' },
+        grid: { left: '5%', right: '5%', bottom: '14%', containLabel: true },
+        dataZoom: [ { type: 'inside', start: 0, end: 100 }, { start: 0, end: 100 } ],
+        xAxis: [{
+            type: 'category', data: dates,
+            axisPointer: { type: 'shadow' },
+            axisLabel: { color: '#666', rotate: IS_MONTHLY ? 0 : 45 },
+            axisLine: { lineStyle: { color: '#ccc' } }
+        }],
+        yAxis: [{
+            type: 'value', name: cfg.yAxis,
+            axisLabel: { formatter: '{value}' },
+            nameTextStyle: { color: '#5470C6', fontWeight: 'bold' }
+        }],
+        series: [{
+            name: cfg.name,
+            type: 'bar',
+            barMaxWidth: IS_MONTHLY ? 42 : 22,
+            label: IS_MONTHLY ? { show: true, position: 'top', formatter: function(p){ return Number(p.value).toFixed(2); }, fontSize: 12, color: '#6b7280' } : { show: false },
+            itemStyle: {
+                color: function(p) { return p.dataIndex === DATA.length - 1 ? '#ff9f43' : '#5470C6'; },
+                borderRadius: [4, 4, 0, 0]
+            },
+            data: values
+        }]
+    };
+    myChart.setOption(option, true);
+}
+
+document.querySelectorAll('.metric-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.metric-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderChart(btn.getAttribute('data-metric'));
+    });
+});
+
+renderChart(currentMetric);
+window.addEventListener('resize', function() { myChart.resize(); });
+</script>
+</body>
+</html>
